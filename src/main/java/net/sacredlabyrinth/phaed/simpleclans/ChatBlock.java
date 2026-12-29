@@ -18,6 +18,8 @@ import static net.sacredlabyrinth.phaed.simpleclans.SimpleClans.lang;
  */
 public class ChatBlock {
     private static final int LINE_LENGTH = 319;
+    private static final int SPACE_WIDTH = charLength(' ');
+    private static final int COLOR_CHAR_WIDTH = charLength(ChatColor.COLOR_CHAR);
     private final ArrayList<Boolean> columnFlexes = new ArrayList<>();
     private final ArrayList<Integer> columnSizes = new ArrayList<>();
     private final ArrayList<String> columnAlignments = new ArrayList<>();
@@ -315,65 +317,72 @@ public class ChatBlock {
     }
 
     private static String cropRightToFit(String msg, double length) {
-        if (msg == null || msg.length() == 0 || length == 0) {
+        if (msg == null || length <= 0) {
             return "";
         }
 
-        while (msgLength(msg) > length) {
-            msg = msg.substring(0, msg.length() - 2);
-        }
+        // The old loop removed two characters at a time. Keep the longest fitting
+        // prefix it could have reached, including a possible trailing color marker.
+        int fit = 0;
+        int width = 0;
+        for (int end = 1; end <= msg.length(); end++) {
+            char current = msg.charAt(end - 1);
+            if (end >= 2 && isColorCodeAt(msg, end - 2)) {
+                // Completing a color code makes the preceding marker invisible.
+                width -= COLOR_CHAR_WIDTH;
+            } else {
+                width += current == ChatColor.COLOR_CHAR ? COLOR_CHAR_WIDTH : charLength(current);
+            }
 
-        return msg;
+            if (width > length && current != ChatColor.COLOR_CHAR) {
+                break;
+            }
+            if (width <= length && (msg.length() - end) % 2 == 0) {
+                fit = end;
+            }
+        }
+        return msg.substring(0, fit);
     }
 
     private static String cropLeftToFit(String msg, double length) {
-        if (msg == null || msg.length() == 0 || length == 0) {
+        if (msg == null || length <= 0) {
             return "";
         }
 
-        while (msgLength(msg) >= length) {
-            msg = msg.substring(1);
+        double width = msgLength(msg);
+        int start = 0;
+        while (width >= length && start < msg.length()) {
+            if (isColorCodeAt(msg, start)) {
+                // Removing just the marker would expose the code and increase the width.
+                start += 2;
+            } else {
+                width -= charLength(msg.charAt(start++));
+            }
         }
-
-        return msg;
+        return msg.substring(start);
     }
 
-    /**
-     * Pads left til the string is a certain size
-     *
-     * @param msg    the message to pad
-     * @param length the message length
-     * @return the padded message
-     */
+    private static boolean isColorCodeAt(String msg, int start) {
+        return msg.charAt(start) == ChatColor.COLOR_CHAR && start + 1 < msg.length()
+                && ChatColor.stripColor(msg.substring(start, start + 2)).isEmpty();
+    }
+
     private static String paddLeftToFit(String msg, double length) {
-        if (msgLength(msg) >= length) {
-            return msg;
-        }
-
-        while (msgLength(msg) < length) {
-            msg = " " + msg;
-        }
-
-        return msg;
+        return paddingFor(msg, length) + msg;
     }
 
-    /**
-     * Pads right til the string is a certain size
-     *
-     * @param msg    the message to pad
-     * @param length the message length
-     * @return the padded message
-     */
     private static String paddRightToFit(String msg, double length) {
-        if (msgLength(msg) >= length) {
-            return msg;
-        }
+        return msg + paddingFor(msg, length);
+    }
 
-        while (msgLength(msg) < length) {
-            msg += " ";
+    private static String paddingFor(String msg, double length) {
+        double missing = length - msgLength(msg);
+        if (missing <= 0) {
+            return "";
         }
-
-        return msg;
+        char[] spaces = new char[(int) Math.ceil(missing / SPACE_WIDTH)];
+        Arrays.fill(spaces, ' ');
+        return new String(spaces);
     }
 
     /**
