@@ -294,6 +294,7 @@ public final class RequestManager {
                     return;
                 }
 
+                target = requestClan.getTag();
                 processRename(req);
                 break;
             default:
@@ -308,6 +309,7 @@ public final class RequestManager {
     private void processRename(Request request) {
         if (request.getDenies().isEmpty()) {
             request.getClan().setName(request.getTarget());
+            plugin.getStorageManager().updateClan(request.getClan());
         } else {
             String deniers = String.join(", ", request.getDenies());
             request.getClan().leaderAnnounce(RED + lang("rename.refused", deniers));
